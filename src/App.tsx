@@ -1,107 +1,139 @@
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
+import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs'
 import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card'
-import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
-import { Separator } from '@/components/ui/separator'
+import { PlusCircle, BookOpen, Bot, Sparkles } from 'lucide-react'
+import { NoteEditor } from '@/components/NoteEditor'
+import { NotesList } from '@/components/NotesList'
+import { AIAssistant } from '@/components/AIAssistant'
+import { notesStorage } from '@/services/notesStorage'
+import type { Note } from '@/types'
 
 function App() {
-  const [name, setName] = useState('')
+  const [notes, setNotes] = useState<Note[]>([])
+  const [selectedNote, setSelectedNote] = useState<Note | null>(null)
+  const [activeTab, setActiveTab] = useState<'notes' | 'editor' | 'assistant'>('notes')
+
+  useEffect(() => {
+    const loadedNotes = notesStorage.getAll()
+    setNotes(loadedNotes)
+  }, [])
+
+  const handleSaveNote = (noteData: { title: string; content: string; tags: string[] }) => {
+    if (selectedNote) {
+      const updated = notesStorage.update(selectedNote.id, noteData)
+      if (updated) {
+        setNotes(notesStorage.getAll())
+        setSelectedNote(null)
+        setActiveTab('notes')
+      }
+    } else {
+      notesStorage.add(noteData)
+      setNotes(notesStorage.getAll())
+      setActiveTab('notes')
+    }
+  }
+
+  const handleDeleteNote = (id: string) => {
+    notesStorage.delete(id)
+    setNotes(notesStorage.getAll())
+    if (selectedNote?.id === id) {
+      setSelectedNote(null)
+    }
+  }
+
+  const handleSelectNote = (note: Note) => {
+    setSelectedNote(note)
+    setActiveTab('editor')
+  }
+
+  const handleNewNote = () => {
+    setSelectedNote(null)
+    setActiveTab('editor')
+  }
+
+  const handleCancelEdit = () => {
+    setSelectedNote(null)
+    setActiveTab('notes')
+  }
 
   return (
-    <div className="min-h-screen bg-background p-8">
-      <div className="mx-auto max-w-4xl space-y-8">
-        <div className="text-center space-y-2">
-          <h1 className="text-4xl font-bold tracking-tight">React + shadcn/ui Baseline</h1>
+    <div className="min-h-screen bg-gradient-to-br from-background via-background to-muted/20">
+      <div className="container mx-auto px-4 py-6 max-w-7xl">
+        {/* Header */}
+        <div className="mb-6 text-center space-y-2">
+          <div className="flex items-center justify-center gap-2">
+            <Sparkles className="h-8 w-8 text-primary" />
+            <h1 className="text-4xl font-bold tracking-tight bg-gradient-to-r from-primary to-primary/60 bg-clip-text text-transparent">
+              AI Note Taker
+            </h1>
+          </div>
           <p className="text-muted-foreground">
-            A modern React template with shadcn/ui components, Tailwind CSS, and TypeScript
+            Your intelligent note-taking companion with AI-powered features
           </p>
         </div>
 
-        <Separator />
-
-        <div className="grid gap-6 md:grid-cols-2">
-          <Card>
-            <CardHeader>
-              <CardTitle>Welcome</CardTitle>
-              <CardDescription>
-                This is a baseline template with shadcn/ui components
-              </CardDescription>
-            </CardHeader>
-            <CardContent className="space-y-4">
-              <div className="space-y-2">
-                <Label htmlFor="name">Name</Label>
-                <Input
-                  id="name"
-                  placeholder="Enter your name"
-                  value={name}
-                  onChange={(e) => setName(e.target.value)}
+        {/* Main Content */}
+        <div className="grid gap-6 lg:grid-cols-3">
+          {/* Left Column - Notes List */}
+          <div className="lg:col-span-1 h-[calc(100vh-200px)]">
+            <div className="space-y-4 h-full flex flex-col">
+              <Button onClick={handleNewNote} className="w-full">
+                <PlusCircle className="h-4 w-4 mr-2" />
+                New Note
+              </Button>
+              <div className="flex-1 overflow-hidden">
+                <NotesList
+                  notes={notes}
+                  onSelectNote={handleSelectNote}
+                  onDeleteNote={handleDeleteNote}
+                  selectedNoteId={selectedNote?.id}
                 />
               </div>
-              {name && (
-                <p className="text-sm text-muted-foreground">
-                  Hello, {name}!
-                </p>
-              )}
-            </CardContent>
-            <CardFooter>
-              <Button className="w-full">Submit</Button>
-            </CardFooter>
-          </Card>
+            </div>
+          </div>
 
-          <Card>
-            <CardHeader>
-              <CardTitle>Button Variants</CardTitle>
-              <CardDescription>
-                Different styles of buttons available
-              </CardDescription>
-            </CardHeader>
-            <CardContent className="space-y-2">
-              <Button className="w-full">Default</Button>
-              <Button variant="secondary" className="w-full">Secondary</Button>
-              <Button variant="destructive" className="w-full">Destructive</Button>
-              <Button variant="outline" className="w-full">Outline</Button>
-              <Button variant="ghost" className="w-full">Ghost</Button>
-              <Button variant="link" className="w-full">Link</Button>
-            </CardContent>
-          </Card>
+          {/* Right Column - Tabs for Editor and AI Assistant */}
+          <div className="lg:col-span-2 h-[calc(100vh-200px)]">
+            <Tabs value={activeTab} onValueChange={(value) => setActiveTab(value as typeof activeTab)} className="h-full">
+              <TabsList className="grid w-full grid-cols-2 mb-4">
+                <TabsTrigger
+                  value="editor"
+                  active={activeTab === 'editor'}
+                  className="flex items-center gap-2"
+                >
+                  <BookOpen className="h-4 w-4" />
+                  {selectedNote ? 'Edit Note' : 'New Note'}
+                </TabsTrigger>
+                <TabsTrigger
+                  value="assistant"
+                  active={activeTab === 'assistant'}
+                  className="flex items-center gap-2"
+                >
+                  <Bot className="h-4 w-4" />
+                  AI Assistant
+                </TabsTrigger>
+              </TabsList>
 
-          <Card className="md:col-span-2">
-            <CardHeader>
-              <CardTitle>Features</CardTitle>
-              <CardDescription>
-                What's included in this template
-              </CardDescription>
-            </CardHeader>
-            <CardContent>
-              <ul className="space-y-2 text-sm">
-                <li className="flex items-center gap-2">
-                  <span className="h-1.5 w-1.5 rounded-full bg-primary" />
-                  React 18 with TypeScript
-                </li>
-                <li className="flex items-center gap-2">
-                  <span className="h-1.5 w-1.5 rounded-full bg-primary" />
-                  Vite for fast development
-                </li>
-                <li className="flex items-center gap-2">
-                  <span className="h-1.5 w-1.5 rounded-full bg-primary" />
-                  Tailwind CSS for styling
-                </li>
-                <li className="flex items-center gap-2">
-                  <span className="h-1.5 w-1.5 rounded-full bg-primary" />
-                  shadcn/ui components (Button, Card, Input, Label, Separator)
-                </li>
-                <li className="flex items-center gap-2">
-                  <span className="h-1.5 w-1.5 rounded-full bg-primary" />
-                  Path aliases configured (@/ imports)
-                </li>
-                <li className="flex items-center gap-2">
-                  <span className="h-1.5 w-1.5 rounded-full bg-primary" />
-                  Dark mode support (CSS variables)
-                </li>
-              </ul>
-            </CardContent>
-          </Card>
+              <TabsContent value="editor" className="h-[calc(100%-60px)] m-0">
+                <NoteEditor
+                  note={selectedNote}
+                  onSave={handleSaveNote}
+                  onCancel={activeTab === 'editor' ? handleCancelEdit : undefined}
+                />
+              </TabsContent>
+
+              <TabsContent value="assistant" className="h-[calc(100%-60px)] m-0">
+                <AIAssistant notes={notes} />
+              </TabsContent>
+            </Tabs>
+          </div>
+        </div>
+
+        {/* Footer */}
+        <div className="mt-6 text-center">
+          <p className="text-xs text-muted-foreground">
+            AI-powered features include: Smart summarization • Intelligent suggestions • Auto-tagging • Conversational search
+          </p>
         </div>
       </div>
     </div>
